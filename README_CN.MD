@@ -121,6 +121,7 @@ If this call came from a _pb2.py file, your generated code is out of date and mu
 ## 更新说明
 **如果本插件更新后出现依赖包错误，请双击运行插件目录下的```install_requirements.bat```(官方便携包)，或 ```install_requirements_aki.bat```(秋叶整合包) 重新安装依赖包。
 
+* [Ben Ultra](#BenUltra) 和 [ Load Ben Model](#LoadBenModel) 节点已支持 BEN3, 下载 [ben3.pth](https://huggingface.co/PramaLLC/BEN3/resolve/main/ben3.pth) 放到 ```ComfyUI/models/BEN```目录。
 * 修复 Florence2 无法在高版本Transformers运行的问题，解决方法来自[kijai](https://github.com/kijai/ComfyUI-Florence2)。感谢 @flybirdxx 的反馈。    
   更新本插件后，将 florence2_models 文件夹下的 ```modeling_florence2.py``` 和 ```configuration_florence2.py``` 这两个文件复制到 ```ComfyUI/models/florence2``` 里面的模型文件夹下，覆盖同名文件。
 * 添加 [JimengImageToImageAPI](#JimengImageToImageAPI) 节点，使用即梦图生图3.0API对图片进行编辑。在[火山引擎](#https://console.volcengine.com/iam/keymanage) 创建账号，并申请API AccessKeyID 和 SecretAccessKey，将其填入插件目录下的```api_key.ini```。
@@ -852,7 +853,7 @@ all_layers: 包含全部图层的批量图片。
 
 节点选项说明：
 ![image](image/ben_ultra_node.jpg)
-* ben_model: Ben模型输入，有BEN_Base和BEN2_base两种模型可选。
+* ben_model: Ben模型输入，有BEN_Base、BEN2_base 和 BEN3 可选。
 * image: 图片输入。
 * detail_method: 边缘处理方法。提供了VITMatte, VITMatte(local), PyMatting, GuidedFilter。如果首次使用VITMatte后模型已经下载，之后可以使用VITMatte(local)。
 * detail_erode: 遮罩边缘向内侵蚀范围。数值越大，向内修复的范围越大。
@@ -863,8 +864,7 @@ all_layers: 包含全部图层的批量图片。
 * max_megapixels: 设置vitmatte运算的最大尺寸。
 
 ### <a id="table1">LoadBenModel</a>
-加载BEN模型。 
-
+加载BEN模型。节点根据文件内容自动检测BEN/BEN2/BEN3权重，按名称列出“ComfyUI/models/BEN”中的所有权重，当目录为空时时，加载节点运行后从huggingface.co自动下载```ben3.pth``。
 
 节点选项说明:  
 ![image](image/load_ben_model_node.jpg)  

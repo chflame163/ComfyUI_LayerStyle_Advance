@@ -944,6 +944,7 @@ import folder_paths
 from comfy.utils import ProgressBar
 from .imagefunc import log,tensor2pil, image2mask, pil2tensor, get_files
 from .imagefunc import mask_edge_detail, guided_filter_alpha, generate_VITMatte, generate_VITMatte_trimap, histogram_remap, RGB2RGBA
+from . import ben3_engine
 
 
 
@@ -951,7 +952,40 @@ def get_models():
     model_path = os.path.join(folder_paths.models_dir, 'BEN')
     model_ext = [".pth"]
     model_dict = get_files(model_path, model_ext)
-    return model_dict
+    if 'ben3.pth' not in model_dict:
+        # Virtual entry: BEN3 weights may not be placed yet. It is always
+        # selectable (and becomes the default when the folder is empty);
+        # the actual download happens lazily when the node really runs,
+        # see ben3_engine.ensure_checkpoint().
+        model_dict['ben3.pth'] = None
+    # sorted by file name (case-insensitive) for a stable, readable list
+    return {name: model_dict[name] for name in sorted(model_dict, key=str.lower)}
+
+
+def detect_ben_family(state):
+    """Identify which BEN generation an already-loaded checkpoint belongs to.
+
+    - BEN (1st gen) and BEN2 share the nested {'model_state_dict': ...} layout
+      and the same Swin-based key set, so both load into the vendored BEN_Base
+      class below with identical semantics.
+    - BEN3 ships a flat state dict carrying 'encoder.*' / 'encoder.model.*'
+      (transformers 4.x / 5.x key styles) plus 'seg_head.*'.
+    Detection is by content, so renamed files cannot mislead the loader.
+    """
+    if isinstance(state, dict) and 'model_state_dict' in state:
+        return 'ben_swin'
+    if isinstance(state, dict) and any(
+        k.startswith('seg_head.')
+        or k.startswith('encoder.')
+        or k.startswith('encoder.model.')
+        for k in state
+    ):
+        return 'ben3'
+    sample = ', '.join(list(state.keys())[:5]) if isinstance(state, dict) else type(state).__name__
+    raise ValueError(
+        f"Unrecognized BEN checkpoint format (first keys: {sample}). "
+        "Expected BEN/BEN2 (wrapped 'model_state_dict') or BEN3 (flat state dict)."
+    )
 
 class LS_LoadBenModel:
 
@@ -976,11 +1010,26 @@ class LS_LoadBenModel:
     CATEGORY = '😺dzNodes/LayerMask'
 
     def load_ben_model(self, model, device):
-        model_path = get_models()[model]
-        b_model = BEN_Base().to(device).eval()
-        b_model.loadcheckpoints(model_path)
+        model_path = get_models().get(model)
+        if model_path is None:
+            # 'ben3.pth' virtual entry selected (or file vanished after listing):
+            # download once into models/BEN, then load for real.
+            model_path = ben3_engine.ensure_checkpoint(model)
+        print(f"Loading {model} from '{model_path}'")
+        # Single read: the file must be loaded anyway, detect family from it.
+        state = torch.load(model_path, map_location='cpu', weights_only=True)
+        family = detect_ben_family(state)
 
-        return ({"model":b_model, "device":device, "name":model},)
+        if family == 'ben_swin':
+            # BEN (1st gen) / BEN2: same key set, same class. Equivalent to the
+            # previous BEN_Base().to(device).eval() + loadcheckpoints() path.
+            b_model = BEN_Base().to(device).eval()
+            b_model.load_state_dict(state['model_state_dict'], strict=True)
+        else:
+            b_model = ben3_engine.Ben3Model.from_state(state, device=device)
+
+        log(f"Load Ben Model: '{model}' detected as {family}, loaded on {device}.")
+        return ({"model":b_model, "device":device, "name":model, "family":family},)
 
 
 class LS_BenUltra:
@@ -1055,7 +1104,7 @@ class LS_BenUltra:
             comfy_pbar.update(1)
             tqdm_pbar.update(1)
 
-        log(f"{self.NODE_NAME} Processed {len(ret_masks)} image(s).", message_type='finish')
+        log(f"{self.NODE_NAME} Processed {len(ret_masks)} image(s) with {ben_model.get('family', 'ben_swin')} engine.", message_type='finish')
         return (torch.cat(ret_images, dim=0), torch.cat(ret_masks, dim=0),)
 
 NODE_CLASS_MAPPINGS = {

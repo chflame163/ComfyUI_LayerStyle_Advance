@@ -144,6 +144,7 @@ Please try downgrading the ```protobuf``` dependency package to 3.20.3, or set e
 
 **If the dependency package error after updating,  please double clicking ```repair_dependency.bat``` (for Official ComfyUI Protable) or  ```repair_dependency_aki.bat``` (for ComfyUI-aki-v1.x) in the plugin folder to reinstall the dependency packages.    
 
+* Commit [Ben Ultra](#BenUltra) and [ Load Ben Model](#LoadBenModel) nodes support BEN3, download [ben3.pth](https://huggingface.co/PramaLLC/BEN3/resolve/main/ben3.pth) and copy to ```ComfyUI/models/BEN```. 
 * Fix the issue where Florence2 run with higher versions of Transformers, this solution comes from [kijai](https://github.com/kijai/ComfyUI-Florence2), Thanks to @flybirdxx for feedback.         
   After updating plugin, find ```modeling_florence2.py``` and ```configuration_florence2.py``` from the ```florence2_models``` folder, copy and overwrite them to the model folder in ```ComfyUI/models/florence2```.
 * Commit [JimengImageToImageAPI](#JimengImageToImageAPI) node, edit images using the Instant Dreaming Image 3.0 API. Create an account on [Volcano Engine](#https://console.volcengine.com/iam/keymanage) and apply for API AccessKeyID and SecretAccessKey. Fill them into the ```api_key.ini``` directory in the plugin directory.
@@ -908,7 +909,7 @@ Download all files from [huggingface](https://huggingface.co/chflame163/ComfyUI_
 
 Node Options：
 ![image](image/ben_ultra_node.jpg)
-* ben_model: Ben model input. There are two models to choose: BEN_Base and BEN2_base.
+* ben_model: Ben model input. There are 3 models to choose: BEN_Base, BEN2_base and BEN3.
 * image: Image input.
 * detail_method: Edge processing methods. provides VITMatte, VITMatte(local), PyMatting, GuidedFilter. If the model has been downloaded after the first use of VITMatte, you can use VITMatte (local) afterwards.
 * detail_erode: Mask the erosion range inward from the edge. the larger the value, the larger the range of inward repair.
@@ -919,8 +920,7 @@ Node Options：
 * max_megapixels: Set the maximum size for VitMate operations.
 
 ### <a id="table1">LoadBenModel</a>
-Load the BEN model. 
-
+Load BEN model. The node automatically detects BEN/BEN2/BEN3 weights, lists all weights in "ComfyUI/models/BEN" by name, and when the directory is empty, automatically download ```ben3.pth``` from hugginface.
 
 Node Options:  
 ![image](image/load_ben_model_node.jpg)  
