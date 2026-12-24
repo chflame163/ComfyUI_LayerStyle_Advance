@@ -33,7 +33,12 @@ class BertModelWarper(nn.Module):
         self.encoder = bert_model.encoder
         self.pooler = bert_model.pooler
 
-        self.invert_attention_mask = bert_model.invert_attention_mask
+        # transformers 5.17 removed invert_attention_mask; for 2D/3D masks it is the
+        # same computation as _get_extended_attention_mask below
+        if hasattr(bert_model, 'invert_attention_mask'):
+            self.invert_attention_mask = bert_model.invert_attention_mask
+        else:
+            self.invert_attention_mask = lambda mask: BertModelWarper._get_extended_attention_mask(mask, mask.shape)
         # transformers 5.x removed get_head_mask from BertModel; use fallback
         if hasattr(bert_model, 'get_head_mask'):
             self.get_head_mask = bert_model.get_head_mask
@@ -161,12 +166,13 @@ class BertModelWarper(nn.Module):
         # and head_mask is converted to shape [num_hidden_layers x batch x num_heads x seq_length x seq_length]
         head_mask = self.get_head_mask(head_mask, self.config.num_hidden_layers)
 
+        # positional: transformers 5.24 renamed past_key_values_length to cache_length
         embedding_output = self.embeddings(
-            input_ids=input_ids,
-            position_ids=position_ids,
-            token_type_ids=token_type_ids,
-            inputs_embeds=inputs_embeds,
-            past_key_values_length=past_key_values_length,
+            input_ids,
+            token_type_ids,
+            position_ids,
+            inputs_embeds,
+            past_key_values_length,
         )
 
         encoder_outputs = self.encoder(
