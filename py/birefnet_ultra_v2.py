@@ -162,6 +162,8 @@ class LS_BiRefNetUltraV2:
         torch.set_float32_matmul_precision(['high', 'highest'][0])
         birefnet_model.to(device)
         birefnet_model.eval()
+        # The model may be loaded in half precision, so the input has to use the same dtype.
+        model_dtype = next(birefnet_model.parameters()).dtype
 
         comfy_pbar = ProgressBar(len(image))
         tqdm_pbar = tqdm(total=len(image), desc="Processing BiRefNet")
@@ -175,11 +177,11 @@ class LS_BiRefNetUltraV2:
                 transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
             ])
 
-            inference_image = transform_image(orig_image).unsqueeze(0).to(device)
+            inference_image = transform_image(orig_image).unsqueeze(0).to(device=device, dtype=model_dtype)
 
             # Prediction
             with torch.no_grad():
-                preds = birefnet_model(inference_image)[-1].sigmoid().cpu()
+                preds = birefnet_model(inference_image)[-1].sigmoid().float().cpu()
             pred = preds[0].squeeze()
             pred_pil = transforms.ToPILImage()(pred)
             _mask = pred_pil.resize(inference_image_size)
